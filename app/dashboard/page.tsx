@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Activity, Cloud, Database, Gauge, Layers3, Save,
 import { CLOUD_CONFIG } from '@/config/cloud';
 import { getRecommendation } from '@/lib/recommendation';
 import { calculateCosts } from '@/lib/cost';
+import { simulateAutoScaling } from '@/lib/autoscaling';
 type Template = 'custom' | 'college' | 'food';
 const templates: Record<Exclude<Template, 'custom'>, { users: number; storage: number; dataOut: number; traffic: number[] }> = {
   college: { users:   800, storage: 120, dataOut: 350, traffic: [18,14,12,10,13,22,38,58,72,83,76,64,58,68,88,96,82,70,61,54,45,35,27,20] },
@@ -47,6 +48,10 @@ const recommendation = useMemo(
     costComparison.saas,
     costComparison.onPremise,
   ];
+  const scaling = useMemo(
+    () => simulateAutoScaling(traffic),
+    [traffic]
+  );
   const formatINR = (amount: number) =>
     `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -177,6 +182,95 @@ const recommendation = useMemo(
                 ))}
               </div>
               <p className="mt-4 text-xs leading-5 text-slate-500">All estimates are for a 30-day billing month. On-demand IaaS and PaaS use the hourly traffic curve; reserved IaaS is charged for all 720 hours. Storage and outbound data charges are shown separately.</p>
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="mb-4 flex items-center gap-2">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-violet-700"><Activity size={18}/></span>
+                <div>
+                  <h3 className="font-bold">24-hour auto scaling simulator</h3>
+                  <p className="text-xs text-slate-500">VM Large capacity with 70% target utilisation and 1-hour scale-up delay.</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl bg-violet-50 p-3">
+                  <p className="text-xs text-violet-700">Peak instances</p>
+                  <p className="mt-1 text-xl font-bold text-violet-950">{scaling.peakInstances}</p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-xs text-slate-500">Over-provisioning waste</p>
+                  <p className="mt-1 text-xl font-bold">{scaling.overProvisioningWastePercent}%</p>
+                </div>
+                <div className="rounded-xl bg-emerald-50 p-3">
+                  <p className="text-xs text-emerald-700">Monthly saving</p>
+                  <p className="mt-1 text-xl font-bold text-emerald-950">{formatINR(scaling.moneySaved)}</p>
+                </div>
+                <div className={`rounded-xl p-3 ${scaling.slaBreachHours > 0 ? 'bg-amber-50' : 'bg-emerald-50'}`}>
+                  <p className="text-xs text-slate-600">SLA breach hours</p>
+                  <p className="mt-1 text-xl font-bold">{scaling.slaBreachHours}</p>
+                </div>
+              </div>
+
+              <div className="mt-5">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold">Hourly instance comparison</h4>
+                  <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-blue-500"/> Required</span>
+                    <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500"/> Available after delay</span>
+                    <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-slate-300"/> Fixed peak</span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {scaling.hourlyData.map((item) => {
+                    const maxInstances = Math.max(1, scaling.peakInstances);
+                    return (
+                      <div key={item.hour} className="grid grid-cols-[42px_1fr] items-center gap-2 text-xs">
+                        <span className="font-medium text-slate-500">{item.hour}</span>
+                        <div className="space-y-1">
+                          <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100">
+                            <div className="h-full bg-blue-500" style={{ width: `${(item.requiredInstances / maxInstances) * 100}%` }} />
+                          </div>
+                          <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100">
+                            <div className={`h-full ${item.slaBreach ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${(item.availableInstances / maxInstances) * 100}%` }} />
+                          </div>
+                          <div className="flex h-1.5 overflow-hidden rounded-full bg-slate-100">
+                            <div className="h-full bg-slate-300" style={{ width: '100%' }} />
+                          </div>
+                        </div>
+                        <div className="col-span-2 flex justify-between pl-[50px] text-[11px] text-slate-500">
+                          <span>Required: {item.requiredInstances}</span>
+                          <span>Available: {item.availableInstances}</span>
+                          <span>Fixed: {item.fixedInstances}</span>
+                          {item.slaBreach && <span className="font-semibold text-amber-700">SLA breach</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs text-slate-500">Fixed peak provisioning · monthly</p>
+                  <p className="mt-1 text-lg font-bold">{formatINR(scaling.fixedMonthlyCost)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{scaling.totalFixedInstanceHours.toLocaleString('en-IN')} instance-hours per day × 30 days.</p>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                  <p className="text-xs text-emerald-700">Delayed autoscaling · monthly</p>
+                  <p className="mt-1 text-lg font-bold text-emerald-950">{formatINR(scaling.autoscaledMonthlyCost)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{scaling.totalAutoscaledInstanceHours.toLocaleString('en-IN')} instance-hours per day × 30 days.</p>
+                </div>
+              </div>
+
+              <p className="mt-4 text-xs leading-5 text-slate-500">
+                The simulator compares hourly required capacity with instances available after the 1-hour scale-up delay. Fixed provisioning keeps the peak instance count running for all 24 hours. SLA breach hours count hours where available capacity is below the entered traffic.
+              </p>
+              {scaling.slaBreachHours > 0 && (
+                <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                  Scale-up delay leaves some traffic above available capacity for {scaling.slaBreachHours} hour(s), with {scaling.totalUnservedRpsHours.toLocaleString('en-IN')} unserved requests/second-hours in the model.
+                </p>
+              )}
             </section>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-bold">System parameters</h3><p className="mt-1 text-xs text-slate-500">Fixed by the Cloud Hackathon problem statement.</p><dl className="mt-4 space-y-3 text-sm">{[['Target utilisation','70%'],['Minimum instances','1 per hour'],['Scale-up delay','1 hour'],['Billing month','720 hours']].map(([a,b])=><div key={a} className="flex justify-between gap-3 border-b border-slate-100 pb-2"><dt className="text-slate-500">{a}</dt><dd className="font-semibold">{b}</dd></div>)}</dl></div>
