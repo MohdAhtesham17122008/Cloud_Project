@@ -120,7 +120,7 @@ const recommendation = useMemo(
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
           <Link href="/" className="flex items-center gap-2 font-bold"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-600 text-white"><Cloud size={21}/></span><span className="text-lg">CloudWise</span></Link>
-          <div className="flex items-center gap-3 text-sm"><span className="hidden text-slate-500 sm:inline">Workload planner</span><Link href="/" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50"><ArrowLeft size={15}/> Home</Link></div>
+          <div className="flex items-center gap-2 text-sm"><Link href="/scenarios" className="inline-flex items-center rounded-lg px-3 py-2 font-semibold text-slate-600 transition hover:bg-blue-50 hover:text-blue-700">Saved scenarios</Link><span className="hidden text-slate-500 sm:inline">Workload planner</span><Link href="/" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50"><ArrowLeft size={15}/> Home</Link></div>
         </div>
       </header>
 
