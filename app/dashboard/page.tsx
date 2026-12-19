@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Activity, Cloud, Database, Gauge, Layers3, Save, ShieldCheck, Users } from 'lucide-react';
 import { CLOUD_CONFIG } from '@/config/cloud';
 import { getRecommendation } from '@/lib/recommendation';
+import { calculateCosts } from '@/lib/cost';
 type Template = 'custom' | 'college' | 'food';
 const templates: Record<Exclude<Template, 'custom'>, { users: number; storage: number; dataOut: number; traffic: number[] }> = {
   college: { users:   800, storage: 120, dataOut: 350, traffic: [18,14,12,10,13,22,38,58,72,83,76,64,58,68,88,96,82,70,61,54,45,35,27,20] },
@@ -35,6 +36,20 @@ const recommendation = useMemo(
     }),
   [users, storage, dataOut, traffic, osControl, campusData, template]
 );
+  const costComparison = useMemo(
+    () => calculateCosts({ users, storageGb: storage, dataOutGb: dataOut, traffic }),
+    [users, storage, dataOut, traffic]
+  );
+  const costRows = [
+    costComparison.onDemandIaaS,
+    costComparison.reservedIaaS,
+    costComparison.paas,
+    costComparison.saas,
+    costComparison.onPremise,
+  ];
+  const formatINR = (amount: number) =>
+    `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
   const peak = Math.max(...traffic);
   const peakInstances = Math.max(CLOUD_CONFIG.minimumInstances, Math.ceil(peak / (CLOUD_CONFIG.rates.vmLarge.capacityRps * CLOUD_CONFIG.targetUtilisation)));
   const totalRequests = traffic.reduce((sum, value) => sum + value, 0);
@@ -132,6 +147,38 @@ const recommendation = useMemo(
                 </div>
               </div>
             </div>
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="mb-4 flex items-center gap-2">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><Database size={18}/></span>
+                <div>
+                  <h3 className="font-bold">Monthly cost analysis</h3>
+                  <p className="text-xs text-slate-500">Estimated using the fictional ABES Cloud rate card.</p>
+                </div>
+              </div>
+              <div className="rounded-xl bg-emerald-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Lowest estimated monthly cost</p>
+                <p className="mt-1 text-xl font-bold text-emerald-950">{costComparison.cheapestModel}</p>
+                <p className="mt-1 text-sm text-emerald-900">{formatINR(Math.min(...costRows.map((item) => item.total)))} per month</p>
+              </div>
+              <div className="mt-4 space-y-3">
+                {costRows.map((item) => (
+                  <div key={item.model} className={`rounded-xl border p-3 ${item.model === costComparison.cheapestModel ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200'}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="text-sm font-bold">{item.model}</p>
+                      <p className="text-sm font-bold tabular-nums">{formatINR(item.total)}</p>
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                      <div><p className="text-slate-500">Compute</p><p className="mt-0.5 font-semibold">{formatINR(item.compute)}</p></div>
+                      <div><p className="text-slate-500">Storage</p><p className="mt-0.5 font-semibold">{formatINR(item.storage)}</p></div>
+                      <div><p className="text-slate-500">Data out</p><p className="mt-0.5 font-semibold">{formatINR(item.dataTransfer)}</p></div>
+                    </div>
+                    <p className="mt-2 text-xs leading-5 text-slate-500">{item.details}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-xs leading-5 text-slate-500">All estimates are for a 30-day billing month. On-demand IaaS and PaaS use the hourly traffic curve; reserved IaaS is charged for all 720 hours. Storage and outbound data charges are shown separately.</p>
+            </section>
+
             <div className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-bold">System parameters</h3><p className="mt-1 text-xs text-slate-500">Fixed by the Cloud Hackathon problem statement.</p><dl className="mt-4 space-y-3 text-sm">{[['Target utilisation','70%'],['Minimum instances','1 per hour'],['Scale-up delay','1 hour'],['Billing month','720 hours']].map(([a,b])=><div key={a} className="flex justify-between gap-3 border-b border-slate-100 pb-2"><dt className="text-slate-500">{a}</dt><dd className="font-semibold">{b}</dd></div>)}</dl></div>
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900"><b>Note:</b> Recommendations are rule-based guidance from your workload inputs. Cost estimates and autoscaling simulation will be shown in their respective sections.</div>
           </aside>
