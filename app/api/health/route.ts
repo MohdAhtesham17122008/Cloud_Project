@@ -8,6 +8,6 @@ export async function GET() {
     project: 'CloudWise',
     problem: 2,
     timestamp: new Date().toISOString(),
-    commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local-development',
+    commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local-dev',
   });
 }

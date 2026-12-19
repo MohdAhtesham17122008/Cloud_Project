@@ -20,7 +20,7 @@ export default function HomePage() {
             <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight text-navy sm:text-5xl lg:text-6xl">Make confident <span className="text-blue-600">cloud decisions.</span></h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">Estimate cloud costs, choose the right service model, and understand how your workload scales — all in one place.</p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <a href="#how-it-works" className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700">Explore CloudWise <ArrowRight size={17} /></a>
+              <a href="/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700">Explore CloudWise <ArrowRight size={17} /></a>
               <span className="inline-flex items-center gap-2 px-2 py-3 text-sm text-slate-500"><ShieldCheck size={17} className="text-emerald-600" /> Simulated pricing · No real charges</span>
             </div>
           </div>

@@ -22,7 +22,8 @@ export default function DashboardPage() {
   const [dataOut, setDataOut] = useState(350);
   const [osControl, setOsControl] = useState(false);
   const [campusData, setCampusData] = useState(true);
-  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
   const [traffic, setTraffic] = useState(defaultTraffic);
 const recommendation = useMemo(
   () =>
@@ -70,6 +71,50 @@ const recommendation = useMemo(
   };
   const hours = useMemo(() => traffic.map((rps, hour) => ({ hour: `${String(hour).padStart(2, '0')}:00`, rps })), [traffic]);
 
+  const saveScenario = async () => {
+    setSaving(true);
+    setSaveMessage('');
+
+    try {
+      const payload = {
+        name,
+        users,
+        traffic,
+        storageGb: storage,
+        dataOutGb: dataOut,
+        osControl,
+        campusData,
+        recommendation,
+        costComparison,
+        scaling,
+      };
+
+      const response = await fetch('/api/scenarios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim() || 'Untitled Scenario',
+          payload,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Scenario save failed.');
+      }
+
+      setSaveMessage(`Scenario saved successfully! ID: ${result.scenario.id}`);
+    } catch (error) {
+      console.error('Save scenario error:', error);
+      setSaveMessage(
+        error instanceof Error ? error.message : 'Something went wrong.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-[#f6f8fc] text-[#172b4d]">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -111,7 +156,30 @@ const recommendation = useMemo(
               <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
                 {hours.map((item,index)=><label key={item.hour} className="flex items-center gap-2 text-xs"><span className="w-11 shrink-0 font-medium text-slate-500">{item.hour}</span><input aria-label={`Requests per second at ${item.hour}`} type="number" min="0" max="100000" value={traffic[index]} onChange={e=>setTraffic(old=>old.map((v,i)=>i===index?Math.max(0,Math.min(100000,Number(e.target.value))):v))} className="min-w-0 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm outline-none focus:border-blue-500"/></label>)}
               </div>
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><p className="text-xs text-slate-500">{saved ? 'Inputs saved in this browser session. Recommendations update automatically from your current inputs.' : 'Traffic values are editable. Minimum one instance is always maintained.'}</p><button onClick={()=>{const payload={name,users,traffic,storageGb:storage,dataOutGb:dataOut,osControl,campusData}; sessionStorage.setItem('cloudwise-workload',JSON.stringify(payload)); setSaved(true);}} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700">{saved ? 'Workload inputs saved' : 'Save workload inputs'} <Save size={16}/></button></div>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                <p className="text-xs text-slate-500">
+                  Traffic values are editable. Minimum one instance is always maintained.
+                </p>
+                <button
+                  onClick={saveScenario}
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Save size={16} />
+                  {saving ? 'Saving...' : 'Save Scenario'}
+                </button>
+              </div>
+              {saveMessage && (
+                <p
+                  className={`mt-3 text-sm font-medium ${
+                    saveMessage.includes('successfully')
+                      ? 'text-emerald-600'
+                      : 'text-red-600'
+                  }`}
+                >
+                  {saveMessage}
+                </p>
+              )}
             </div>
           </section>
 
